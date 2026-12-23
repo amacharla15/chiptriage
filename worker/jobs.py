@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from cloud import BUCKET, QUEUE, TABLE, dynamo, s3, sqs
 from grouping import group_run
 from reports import write_report
+from tracing import add_trace
 from simulate import simulate
 
 
@@ -37,7 +38,7 @@ def finish_run(db, run_id):
                        (run_id, run_id)).fetchone()
     if ready:
         url = sqs.get_queue_url(QueueName=QUEUE)["QueueUrl"]
-        sqs.send_message(QueueUrl=url, MessageBody=json.dumps({"kind": "group", "run_id": run_id}))
+        sqs.send_message(QueueUrl=url, MessageBody=json.dumps(add_trace({"kind": "group", "run_id": run_id})))
         db.execute("update runs set status = 'grouping' where id = %s and status = 'running'", (run_id,))
 
 

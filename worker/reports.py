@@ -4,6 +4,7 @@ import json
 import agent
 from cloud import BUCKET, s3
 from simulate import read_diff
+from tracing import tracer
 
 
 def read_text(key):
@@ -19,7 +20,9 @@ def make_report(db, group_id, commit):
     good, bad, log = [read_text(key) for key in keys]
     diff = read_diff(commit)
     prompt = agent.build_prompt(signature, diff_line, good.splitlines(), bad.splitlines(), log, diff)
-    return agent.check_report(agent.ask_llm(prompt), diff, [good, bad, log])
+    with tracer.start_as_current_span("ask llm"):
+        answer = agent.ask_llm(prompt)
+    return agent.check_report(answer, diff, [good, bad, log])
 
 
 def write_report(db, report_id, keep_job):

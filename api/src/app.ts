@@ -5,6 +5,7 @@ import { db } from "./db.js";
 import { streamEvents } from "./events.js";
 import { askAgent, compareTraces, getGroup, judgeReport, listOwners, updateGroup } from "./groups.js";
 import { getFileKey, getRun, listRuns, startRun } from "./runs.js";
+import { traceRequests } from "./tracing.js";
 
 const startRunSchema = {
   body: {
@@ -40,6 +41,8 @@ type FileParams = { Params: { id: number; test: string; kind: "log" | "trace" } 
 
 export function buildApp(logger = true) {
   const app = Fastify({ logger, forceCloseConnections: true });
+
+  traceRequests(app);
 
   app.get("/health", async () => {
     await db.query("select 1");

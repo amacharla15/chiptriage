@@ -3,6 +3,8 @@ import os
 import subprocess
 import sys
 
+from tracing import tracer
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SIM = os.environ.get("SIM_DIR", ROOT + "/sim")
 HISTORY = os.environ.get("HISTORY_DIR", ROOT + "/data/history")
@@ -33,7 +35,8 @@ def get_sim(sha):
     sim = SCRATCH + "/" + sha
     if not os.path.exists(sim + ".vvp"):
         temp = sim + "_" + str(os.getpid())
-        simlib.build_sim(read_core(sha), temp)
+        with tracer.start_as_current_span("build simulator"):
+            simlib.build_sim(read_core(sha), temp)
         os.rename(temp + ".vvp", sim + ".vvp")
     return sim
 
@@ -42,7 +45,10 @@ def simulate(sha, test):
     # without its program the simulated chip just hangs, which would look like a design bug
     if test not in simlib.all_tests():
         raise ValueError("no such test: " + test)
-    status, log, trace = simlib.run_test(get_sim(sha), test)
+    sim = get_sim(sha)
+    with tracer.start_as_current_span("simulate", attributes={"test": test, "commit": sha}) as span:
+        status, log, trace = simlib.run_test(sim, test)
+        span.set_attribute("status", status)
     return status, log, "\n".join(trace) + "\n"
 
 

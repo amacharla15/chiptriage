@@ -3,6 +3,7 @@ from bisect_commits import first_bad
 from cloud import BUCKET, s3
 from groups import close_fixed_groups, save_group
 from simulate import signature, simulate
+from tracing import tracer
 
 
 def read_trace(key):
@@ -65,7 +66,8 @@ def find_first_bad(db, name, failures, position, keep_job):
 
     rows = db.execute("select sha from commits where position between %s and %s order by position",
                       (failure["pass_position"], position)).fetchall()
-    return first_bad([row[0] for row in rows], is_bad)
+    with tracer.start_as_current_span("find first bad commit", attributes={"signature": name, "commits": len(rows)}):
+        return first_bad([row[0] for row in rows], is_bad)
 
 
 def group_run(db, run_id, keep_job):

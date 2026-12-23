@@ -8,6 +8,7 @@ import psycopg
 
 from cloud import QUEUE, sqs
 from jobs import give_up, handle_job
+from tracing import job_span, start_tracing, stop_tracing
 
 MAX_TRIES = 3
 running = True
@@ -29,7 +30,8 @@ def work_once(db, queue_url, wait=5):
             sqs.change_message_visibility(QueueUrl=queue_url, ReceiptHandle=receipt, VisibilityTimeout=seconds)
 
         try:
-            handle_job(db, job, keep_job=set_timeout)
+            with job_span(job):
+                handle_job(db, job, keep_job=set_timeout)
         except psycopg.OperationalError:
             raise   # lost the database, so let the container restart. SQS gives the job to someone else.
         except Exception:
@@ -44,11 +46,13 @@ def work_once(db, queue_url, wait=5):
 
 def main():
     signal.signal(signal.SIGTERM, stop)
+    start_tracing()
     queue_url = sqs.get_queue_url(QueueName=QUEUE)["QueueUrl"]
     with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as db:
         print("worker ready", flush=True)
         while running:
             work_once(db, queue_url)
+    stop_tracing()
 
 
 if __name__ == "__main__":
