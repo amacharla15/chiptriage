@@ -10,12 +10,9 @@ permissions:
 concurrency: pages
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,5 +21,15 @@ jobs:
       - run: npm run build:demo --prefix web
       - uses: actions/upload-pages-artifact@v3
         with: { path: web/dist-demo }
+
+  # its own job, so a failed deploy can be re-run without uploading the site twice
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
         uses: actions/deploy-pages@v4
