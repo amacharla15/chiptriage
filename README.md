@@ -1,11 +1,32 @@
 # ChipTriage
 
 Helps chip engineers find why simulation tests failed after a design change.
-It runs 45 instruction tests on the PicoRV32 processor for any commit.
+
+Pick a commit of the [PicoRV32](https://github.com/YosysHQ/picorv32) processor. ChipTriage runs 45 instruction
+tests on it, groups the failures that have the same cause, finds the commit that broke each group, and can ask an
+LLM which line is to blame.
+
+![A run filling in live](docs/run.png)
+
+## What it does
+
+1. **Runs the tests.** The API puts 45 jobs on a queue and workers simulate them. The page updates live.
+2. **Groups the failures.** Each failing trace is compared with the last passing trace of that test. The first
+   instruction that differs is the signature, for example `wrong value from lh`.
+3. **Finds the first bad commit.** A binary search runs one test per group on older commits. Groups with the same
+   first bad commit are merged.
+4. **Tracks each group.** It has an owner and a status. It becomes fixed when all its tests pass on a newer commit,
+   and reopens by itself if the signature comes back.
+5. **Asks an agent.** The agent names a line and quotes evidence. Quotes that are not real lines of the log or the
+   traces are thrown out. The engineer accepts or rejects the report.
+
+![All runs](docs/runs.png)
+
+![A failure group](docs/group.png)
 
 ## Run it
 
-Needs Docker, Python 3 and Ubuntu or WSL (the setup script installs the simulator with apt).
+Needs Docker, Python 3, and Ubuntu or WSL (the setup script installs the simulator with apt).
 
 ```bash
 bash sim/setup.sh
@@ -19,14 +40,94 @@ python3 scripts/make_history.py
 docker compose up -d --build
 ```
 
-Open http://localhost:8080, pick a commit and start a run. The API is on http://localhost:3000.
+| Page | Address |
+|---|---|
+| ChipTriage | http://localhost:8080 |
+| Grafana dashboard | http://localhost:3001 |
+| Jaeger traces | http://localhost:16686 |
 
-`docker compose down -v` deletes all runs. The local AWS stand-in (moto) keeps logs in memory,
-so do not restart it alone: Postgres would remember runs whose logs are gone.
+To fill it with runs:
+
+```bash
+python3 scripts/run_history.py --every 3
+```
+
+For the agent, copy `.env.example` to `.env`, set the key and model, and run `docker compose up -d` again.
+Everything else works without a key.
+
+## How it is built
+
+| Part | Job |
+|---|---|
+| `web/` | React pages, served by nginx |
+| `api/` | Fastify REST API and the live event stream |
+| `worker/` | Python workers: simulate, group, search commits, ask the agent |
+| `sim/` | The simulator setup and the 45 tests |
+| Postgres | Commits, runs, results, groups, owners, agent reports |
+| SQS | Simulation, grouping and report jobs |
+| DynamoDB | Live run events |
+| S3 | Logs and traces |
+
+Locally, [moto](https://github.com/getmoto/moto) stands in for SQS, DynamoDB and S3. Nothing touches real AWS.
+
+A job can safely run twice. Files are overwritten, the first saved result wins, and the database row is written last,
+so a worker that dies halfway leaves nothing half done.
+
+One run is one OpenTelemetry trace, from the API request through every worker.
+
+![Grafana dashboard](docs/grafana.png)
+
+## Results
+
+`scripts/make_history.py` builds a history of 40 commits. It hides 7 known bugs in 8 commits (one bug comes back near
+the end), mixed with harmless edits. The answers are saved in `answers/`, which the app never sees.
+
+Failing runs contain 33 bug and run pairs in total. For each one, did the app name the commit that added the bug?
+
+| Order of the 40 runs | Right | Missed | Wrong commit blamed |
+|---|---|---|---|
+| Oldest first (the last pass is close, so this is easy) | 33 of 33 | 0 | 0 |
+| Newest first (no earlier pass, so every search starts at the first commit) | 33 of 33 | 0 | 0 |
+
+Each row is 1,800 test simulations, plus the ones the searches needed. A run took 1.3 seconds (median) and 4.5 seconds at worst, from the request until the
+failures were grouped, with 4 workers on a 4-core machine.
+
+To repeat a row, start from an empty app (`docker compose down -v`, then `up`). Add `--newest-first` for the second row.
+
+```bash
+python3 scripts/run_history.py --every 1
+```
+
+```bash
+python3 scripts/score_groups.py
+```
+
+**The agent has not been measured yet.** `scripts/eval_agent.py` asks it about all 8 bad commits and scores the line it
+names. These commits change only 3 or 4 lines each, so picking a changed line at random is already right 30% of the
+time. Any score has to be read against that.
+
+## Limits
+
+- The bugs are planted, one line each. Real bugs are messier.
+- Two different bugs can have the same signature. In this history a second bug reopens the group of an earlier, already
+  fixed `lh` bug. The page shows the earlier commit when that happens.
+- If two bugs break the same test with the same signature in one run, only one commit is found.
+- A test that also fails on the very first commit gets no group, because there is no passing trace to compare with.
+- moto keeps logs in memory. Restarting it alone loses them while Postgres still lists the runs.
+  `docker compose down -v` clears both.
+- There is no login. Do not put it on the internet as it is.
 
 ## Tests
 
-The API and worker tests need the containers running.
+The tests need the containers. The full flow test also needs the fake LLM and an empty app:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build
+```
+
+```bash
+cd web && npm ci && npx playwright install chromium && npm test
+```
 
 ```bash
 cd api && npm ci && npm test
@@ -36,5 +137,5 @@ cd api && npm ci && npm test
 pip install -r worker/requirements.txt && pytest worker/tests
 ```
 
-`python3 scripts/check_history.py` simulates every commit of the made-up history and checks
-that only the planted bugs break tests.
+GitHub Actions runs all of these, checks the simulator, simulates every commit of the history, and checks that the app
+finds the right commits. It does not run the agent eval, because that costs money.

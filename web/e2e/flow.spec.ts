@@ -31,6 +31,7 @@ test("from a bad commit to an accepted agent report", async ({ page }) => {
   await expect(page.getByText("Fake report for tests.")).toBeVisible();
   await expect(page.getByText("1 evidence line(s) removed")).toBeVisible();
   await page.getByRole("button", { name: "Accept" }).click();
+  await expect(page.getByText("You accepted this report.")).toBeVisible();
 
   await page.reload();
   await expect(page.getByText("You accepted this report.")).toBeVisible();

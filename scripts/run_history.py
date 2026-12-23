@@ -1,4 +1,5 @@
 # Runs a set of commits through the app, oldest first. Example: python3 scripts/run_history.py --every 3
+# With --newest-first no run has an earlier pass to start from, so every search covers the whole history.
 import argparse
 import json
 import time
@@ -16,11 +17,15 @@ def call(path, body=None):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--every", type=int, default=3)
-    step = parser.parse_args().every
+    parser.add_argument("--newest-first", action="store_true")
+    options = parser.parse_args()
+    step = options.every
     commits = sorted(call("/commits"), key=lambda c: c["position"])
     chosen = commits[::step]
     if chosen[-1] != commits[-1]:
         chosen.append(commits[-1])
+    if options.newest_first:
+        chosen.reverse()
     for commit in chosen:
         run = call("/runs", {"commit": commit["sha"]})
         while run["status"] in ("running", "grouping"):
