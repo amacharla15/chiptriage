@@ -1,0 +1,70 @@
+# moto and postgres both keep their data only until "docker compose down"
+x-local-aws: &local-aws
+  AWS_ENDPOINT_URL: http://moto:5000
+  AWS_REGION: us-east-1
+  AWS_DEFAULT_REGION: us-east-1
+  AWS_ACCESS_KEY_ID: local
+  AWS_SECRET_ACCESS_KEY: local
+  DATABASE_URL: postgres://chip:chip@postgres:5432/chiptriage
+
+x-worker-image: &worker-image
+  image: chiptriage-worker
+  build: { context: ., dockerfile: worker/Dockerfile }
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: chip
+      POSTGRES_PASSWORD: chip
+      POSTGRES_DB: chiptriage
+    volumes:
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    ports: ["127.0.0.1:5432:5432"]
+    healthcheck:
+      # -h makes this fail while the first-start script is still running
+      test: pg_isready -h 127.0.0.1 -U chip -d chiptriage
+      interval: 2s
+      retries: 30
+
+  moto:
+    image: motoserver/moto:5.0.28
+    ports: ["127.0.0.1:5001:5000"]
+    healthcheck:
+      test: python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/moto-api/')"
+      interval: 2s
+      retries: 30
+
+  local-aws:
+    <<: *worker-image
+    command: python3 worker/make_local_aws.py
+    environment: *local-aws
+    depends_on:
+      moto: { condition: service_healthy }
+
+  api:
+    build: { context: ., dockerfile: api/Dockerfile }
+    environment:
+      <<: *local-aws
+      HISTORY_DIR: /history
+      TESTS_DIR: /tests
+    volumes:
+      - ./data/history:/history:ro
+      - ./sim/build:/tests:ro
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      local-aws: { condition: service_completed_successfully }
+
+  worker:
+    <<: *worker-image
+    environment:
+      <<: *local-aws
+      HISTORY_DIR: /history
+    volumes:
+      - ./data/history:/history:ro
+    restart: unless-stopped
+    deploy: { replicas: 4 }
+    depends_on:
+      postgres: { condition: service_healthy }
+      local-aws: { condition: service_completed_successfully }

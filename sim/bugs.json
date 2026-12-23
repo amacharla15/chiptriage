@@ -1,0 +1,37 @@
+[
+  {
+    "name": "sra_zero_fill",
+    "old": "instr_srai || instr_sra: reg_op1 <= $signed(reg_op1) >>> 1;",
+    "new": "instr_srai || instr_sra: reg_op1 <= reg_op1 >> 1;"
+  },
+  {
+    "name": "lh_zero_extend",
+    "old": "latched_is_lh: reg_out <= $signed(mem_rdata_word[15:0]);",
+    "new": "latched_is_lh: reg_out <= mem_rdata_word[15:0];"
+  },
+  {
+    "name": "lb_zero_extend",
+    "old": "latched_is_lb: reg_out <= $signed(mem_rdata_word[7:0]);",
+    "new": "latched_is_lb: reg_out <= mem_rdata_word[7:0];"
+  },
+  {
+    "name": "lt_unsigned",
+    "old": "alu_lts = $signed(reg_op1) < $signed(reg_op2);",
+    "new": "alu_lts = reg_op1 < reg_op2;"
+  },
+  {
+    "name": "bne_as_beq",
+    "old": "alu_out_0 = !alu_eq;",
+    "new": "alu_out_0 = alu_eq;"
+  },
+  {
+    "name": "halfword_high",
+    "old": "1'b1: mem_rdata_word = {16'b0, mem_rdata[31:16]};",
+    "new": "1'b1: mem_rdata_word = {16'b0, mem_rdata[15:0]};"
+  },
+  {
+    "name": "div_sign",
+    "old": "pcpi_rd <= outsign ? -quotient : quotient;",
+    "new": "pcpi_rd <= quotient;"
+  }
+]
