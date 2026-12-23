@@ -11,22 +11,24 @@ create table owners (
   name text not null unique
 );
 
-create table failure_groups (
-  id serial primary key,
-  signatures text[] not null,
-  first_bad_commit text references commits(sha),
-  status text not null default 'open' check (status in ('open', 'fixed', 'reopened')),
-  owner_id int references owners(id),
-  created_at timestamptz not null default now()
-);
-
 create table runs (
   id serial primary key,
   commit_sha text not null references commits(sha),
-  status text not null default 'running' check (status in ('running', 'done', 'error')),
+  status text not null default 'running' check (status in ('running', 'grouping', 'done', 'error')),
   total int not null,
   created_at timestamptz not null default now(),
   finished_at timestamptz
+);
+
+create table failure_groups (
+  id serial primary key,
+  signatures text[] not null,
+  first_bad_commit text not null references commits(sha),
+  first_run_id int not null references runs(id),
+  status text not null default 'open' check (status in ('open', 'fixed', 'reopened')),
+  fixed_commit text references commits(sha),   -- the commit where it was seen to be fixed
+  owner_id int references owners(id),
+  created_at timestamptz not null default now()
 );
 
 create table test_results (
@@ -36,8 +38,12 @@ create table test_results (
   seconds real not null,
   log_key text not null,
   trace_key text not null,
+  -- the rest is filled in for failed tests, once the whole run is finished
   signature text,
-  diff_line int,
+  diff_line int,                  -- first trace line that differs from the last pass
+  pass_commit text references commits(sha),
+  pass_trace_key text,
+  first_bad_commit text references commits(sha),
   group_id int references failure_groups(id),
   finished_at timestamptz not null default now(),
   primary key (run_id, test_id)
@@ -53,5 +59,8 @@ create table agent_reports (
   verdict text check (verdict in ('accepted', 'rejected')),
   created_at timestamptz not null default now()
 );
+
+create index on test_results (test_id, status);
+create index on test_results (group_id);
 
 insert into owners (name) values ('Ana Costa'), ('Ben Okafor'), ('Chen Wei');

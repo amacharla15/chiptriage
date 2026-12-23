@@ -1,5 +1,6 @@
 # These tests use the postgres and moto containers, with their own database, queue, table and bucket.
 import os
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -27,6 +28,10 @@ def database():
     make_local_aws.make_all()
     with psycopg.connect(SERVER + "worker_test", autocommit=True) as db:
         db.execute(schema)
+        log = subprocess.run(["git", "-C", ROOT + "/data/history", "log", "--reverse", "--format=%H"],
+                             check=True, capture_output=True, text=True).stdout.split()
+        for position, sha in enumerate(log):
+            db.execute("insert into commits values (%s, %s, 'message', 'Ana Costa', now())", (sha, position))
         yield db
 
 
@@ -40,8 +45,6 @@ def queue_url():
 @pytest.fixture
 def new_run(database):
     def make(sha, total):
-        database.execute("insert into commits values (%s, (select count(*) from commits), 'm', 'a', now())"
-                         " on conflict do nothing", (sha,))
         return database.execute("insert into runs (commit_sha, total) values (%s, %s) returning id",
                                 (sha, total)).fetchone()[0]
     return make

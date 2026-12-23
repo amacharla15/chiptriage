@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { getRun } from "../api";
+import { GroupTable } from "../components/GroupTable";
 import { TestGrid } from "../components/TestGrid";
 import { useLoad } from "../useLoad";
 
@@ -8,7 +9,7 @@ export function RunPage() {
   const id = useParams().id!;
   const { data: run, error, reload } = useLoad(() => getRun(id), id);
   const [live, setLive] = useState<Record<string, string>>({});
-  const running = run?.status === "running";
+  const running = run?.status === "running" || run?.status === "grouping";
 
   useEffect(() => {
     if (!running) return;
@@ -42,10 +43,11 @@ export function RunPage() {
       <p><code>{run.commit_sha.slice(0, 7)}</code> {run.message} <span className="muted">{run.author}</span></p>
       <p className="counts" aria-live="polite">
         <strong>{passed}</strong> passed, <strong className={failed ? "bad" : ""}>{failed}</strong> failed
-        {running && <>, {run.total - passed - failed} to go</>}
+        {running && (passed + failed < run.total ? `, ${run.total - passed - failed} to go` : ". Grouping the failures...")}
         {run.status === "error" && <span className="error"> This run broke before it finished.</span>}
       </p>
       <TestGrid runId={run.id} tests={run.tests} statuses={statuses} />
+      {!running && <GroupTable groups={run.groups} />}
     </>
   );
 }

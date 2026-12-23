@@ -1,8 +1,9 @@
 import Fastify from "fastify";
 import { readFile } from "./cloud.js";
-import { findCommit } from "./commits.js";
+import { findCommit, getDiff } from "./commits.js";
 import { db } from "./db.js";
 import { streamEvents } from "./events.js";
+import { compareTraces, getGroup, listOwners, updateGroup } from "./groups.js";
 import { getFileKey, getRun, listRuns, startRun } from "./runs.js";
 
 const startRunSchema = {
@@ -13,12 +14,24 @@ const startRunSchema = {
   },
 };
 const id = { type: "integer", minimum: 1, maximum: 2147483647 };
-const runSchema = { params: { type: "object", properties: { id } } };
+const updateSchema = {
+  body: {
+    type: "object",
+    additionalProperties: false,
+    properties: { status: { enum: ["open", "fixed"] }, owner_id: { type: ["integer", "null"], minimum: 1 } },
+  },
+};
+const compareSchema = {
+  querystring: { type: "object", required: ["run", "test"], properties: { run: id, test: { type: "string" } } },
+};
+const idSchema = { params: { type: "object", properties: { id } } };
 const fileSchema = {
   params: { type: "object", properties: { id, test: { type: "string" }, kind: { enum: ["log", "trace"] } } },
 };
 
-type RunParams = { Params: { id: number } };
+type UpdateBody = { Body: { status?: "open" | "fixed"; owner_id?: number | null } };
+type CompareQuery = { Querystring: { run: number; test: string } };
+type IdParams = { Params: { id: number } };
 type FileParams = { Params: { id: number; test: string; kind: "log" | "trace" } };
 
 export function buildApp(logger = true) {
@@ -43,12 +56,12 @@ export function buildApp(logger = true) {
     return reply.code(201).send(await getRun(runId));
   });
 
-  app.get<RunParams>("/runs/:id", { schema: runSchema }, async (request, reply) => {
+  app.get<IdParams>("/runs/:id", { schema: idSchema }, async (request, reply) => {
     const run = await getRun(request.params.id);
     return run ?? reply.code(404).send({ error: "no such run" });
   });
 
-  app.get<RunParams>("/runs/:id/events", { schema: runSchema }, async (request, reply) => {
+  app.get<IdParams>("/runs/:id/events", { schema: idSchema }, async (request, reply) => {
     if (!(await getRun(request.params.id))) return reply.code(404).send({ error: "no such run" });
     reply.hijack();
     reply.raw.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
@@ -66,6 +79,29 @@ export function buildApp(logger = true) {
     const text = key && (await readFile(key));
     if (text === null) return reply.code(404).send({ error: "no such file" });
     return reply.type("text/plain").send(text);
+  });
+
+  app.get("/owners", () => listOwners());
+
+  app.get<IdParams>("/groups/:id", { schema: idSchema }, async (request, reply) => {
+    const group = await getGroup(request.params.id);
+    if (!group) return reply.code(404).send({ error: "no such group" });
+    return { ...group, diff: await getDiff(group.first_bad_commit) };
+  });
+
+  app.patch<IdParams & UpdateBody>("/groups/:id", { schema: { ...idSchema, ...updateSchema } }, async (request, reply) => {
+    const { owner_id } = request.body;
+    const owners = await listOwners();
+    if (owner_id && !owners.some((o) => o.id === owner_id)) return reply.code(400).send({ error: "no such owner" });
+    await updateGroup(request.params.id, request.body);
+    const group = await getGroup(request.params.id);
+    return group ?? reply.code(404).send({ error: "no such group" });
+  });
+
+  app.get<IdParams & CompareQuery>("/groups/:id/compare", { schema: { ...idSchema, ...compareSchema } }, async (request, reply) => {
+    const { run, test } = request.query;
+    const lines = await compareTraces(request.params.id, run, test);
+    return lines ?? reply.code(404).send({ error: "this group does not have that test" });
   });
 
   return app;

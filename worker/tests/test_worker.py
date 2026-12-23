@@ -30,7 +30,7 @@ def events(run_id):
     return [(e["test_id"]["S"], e["status"]["S"]) for e in reply["Items"]]
 
 
-def test_a_run_saves_results_files_and_events(database, new_run):
+def test_a_run_saves_results_files_and_events(database, new_run, queue_url):
     sha = commit_called("Tidy the divider")
     run_id = new_run(sha, 2)
     jobs.handle_job(database, {"run_id": run_id, "commit": sha, "test_id": "add"})
@@ -38,7 +38,7 @@ def test_a_run_saves_results_files_and_events(database, new_run):
     jobs.handle_job(database, {"run_id": run_id, "commit": sha, "test_id": "div"})
 
     assert [r[:2] for r in results(database, run_id)] == [("add", "pass"), ("div", "fail")]
-    assert run_status(database, run_id) == "done"
+    assert run_status(database, run_id) == "grouping"
     assert events(run_id) == [("add", "running"), ("add", "pass"), ("div", "running"), ("div", "fail")]
     log = s3.get_object(Bucket=BUCKET, Key=f"runs/{run_id}/div.log")["Body"].read().decode()
     trace = s3.get_object(Bucket=BUCKET, Key=f"runs/{run_id}/div.trace")["Body"].read().decode()
@@ -72,7 +72,7 @@ def test_a_worker_that_dies_before_saving_the_row_is_recovered(database, new_run
     assert results(database, run_id) == []
     jobs.handle_job(database, job)
     assert [r[:2] for r in results(database, run_id)] == [("add", "pass")]
-    assert run_status(database, run_id) == "done"
+    assert run_status(database, run_id) == "grouping"
 
 
 def test_a_job_that_always_crashes_is_saved_as_an_error(database, new_run, queue_url):
@@ -82,6 +82,7 @@ def test_a_job_that_always_crashes_is_saved_as_an_error(database, new_run, queue
     for _ in range(worker.MAX_TRIES):
         worker.work_once(database, queue_url, wait=3)
     assert [r[:2] for r in results(database, run_id)] == [("nope", "error")]
+    worker.work_once(database, queue_url, wait=3)   # the grouping job
     assert run_status(database, run_id) == "done"
     assert "Messages" not in sqs.receive_message(QueueUrl=queue_url)
 

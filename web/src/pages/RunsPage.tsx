@@ -10,7 +10,7 @@ export function RunsPage() {
   const [error, setError] = useState("");
   const navigate = useNavigate();
   const commit = chosen || commits.data?.[0]?.sha || "";
-  const busy = runs.data?.some((run) => run.status === "running");
+  const busy = runs.data?.some((run) => run.status === "running" || run.status === "grouping");
 
   useEffect(() => {
     if (!busy) return;
@@ -46,7 +46,7 @@ export function RunsPage() {
       {!!runs.data?.length && (
         <table>
           <thead>
-            <tr><th>Run</th><th>Commit</th><th>Change</th><th className="number">Pass</th><th className="number">Fail</th><th>Started</th></tr>
+            <tr><th>Run</th><th>Commit</th><th>Change</th><th className="number">Pass</th><th className="number">Fail</th><th>Groups</th><th>Started</th></tr>
           </thead>
           <tbody>
             {runs.data.map((run) => (
@@ -56,6 +56,10 @@ export function RunsPage() {
                 <td>{run.message} <span className="muted">{run.author}</span></td>
                 <td className="number">{run.passed}</td>
                 <td className={run.failed ? "number bad" : "number"}>{run.failed}</td>
+                <td>
+                  {run.group_count || "none"}
+                  {run.new_group_count > 0 && <strong> ({run.new_group_count} new)</strong>}
+                </td>
                 <td>{run.status === "done" ? new Date(run.created_at).toLocaleString() : run.status}</td>
               </tr>
             ))}

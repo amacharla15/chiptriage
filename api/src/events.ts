@@ -24,7 +24,7 @@ export async function readEvents(runId: number) {
 
 async function isRunning(runId: number) {
   const { rows } = await db.query("select status from runs where id = $1", [runId]);
-  return rows[0].status === "running";
+  return rows[0].status === "running" || rows[0].status === "grouping";
 }
 
 // sends every event of the run, old ones first, then "done" when the run is over

@@ -26,6 +26,10 @@ export async function loadCommits() {
   return lines.length;
 }
 
+export function getDiff(sha: string) {
+  return git("show", "--format=", sha);
+}
+
 export async function findCommit(sha: string): Promise<string | null> {
   const { rows } = await db.query("select sha from commits where starts_with(sha, $1) limit 2", [sha]);
   return rows.length === 1 ? rows[0].sha : null;

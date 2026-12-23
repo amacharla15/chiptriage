@@ -37,3 +37,8 @@ def simulate(sha, test):
         raise ValueError("no such test: " + test)
     status, log, trace = simlib.run_test(get_sim(sha), test)
     return status, log, "\n".join(trace) + "\n"
+
+
+def signature(test, good, bad):
+    # (what went wrong, first trace line that differs)
+    return simlib.signature(test, good, bad)

@@ -24,18 +24,22 @@ def work_once(db, queue_url, wait=5):
     for message in reply.get("Messages", []):
         job = json.loads(message["Body"])
         receipt = message["ReceiptHandle"]
+
+        def set_timeout(seconds):
+            sqs.change_message_visibility(QueueUrl=queue_url, ReceiptHandle=receipt, VisibilityTimeout=seconds)
+
         try:
-            handle_job(db, job)
+            handle_job(db, job, keep_job=lambda: set_timeout(30))
         except psycopg.OperationalError:
             raise   # lost the database, so let the container restart. SQS gives the job to someone else.
         except Exception:
             traceback.print_exc()
             if int(message["Attributes"]["ApproximateReceiveCount"]) < MAX_TRIES:
-                sqs.change_message_visibility(QueueUrl=queue_url, ReceiptHandle=receipt, VisibilityTimeout=1)
+                set_timeout(1)
                 continue
             give_up(db, job, traceback.format_exc())
         sqs.delete_message(QueueUrl=queue_url, ReceiptHandle=receipt)
-        print("finished", job["run_id"], job["test_id"], flush=True)
+        print("finished", message["Body"], flush=True)
 
 
 def main():

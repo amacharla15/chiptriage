@@ -1,9 +1,11 @@
 # Runs one simulation job. Doing the same job twice is safe: files are overwritten and the
 # first saved result wins.
+import json
 import time
 from datetime import datetime, timezone
 
-from cloud import BUCKET, TABLE, dynamo, s3
+from cloud import BUCKET, QUEUE, TABLE, dynamo, s3, sqs
+from grouping import group_run
 from simulate import simulate
 
 
@@ -28,12 +30,25 @@ def save_result(db, run_id, test, status, seconds, log, trace):
 
 
 def finish_run(db, run_id):
-    db.execute("update runs set status = 'done', finished_at = now()"
-               " where id = %s and status = 'running'"
-               " and total = (select count(*) from test_results where run_id = %s)", (run_id, run_id))
+    # when the last test is in, queue the job that groups the failures
+    ready = db.execute("select 1 from runs where id = %s and status = 'running'"
+                       " and total = (select count(*) from test_results where run_id = %s)",
+                       (run_id, run_id)).fetchone()
+    if ready:
+        url = sqs.get_queue_url(QueueName=QUEUE)["QueueUrl"]
+        sqs.send_message(QueueUrl=url, MessageBody=json.dumps({"kind": "group", "run_id": run_id}))
+        db.execute("update runs set status = 'grouping' where id = %s and status = 'running'", (run_id,))
 
 
-def handle_job(db, job):
+def handle_job(db, job, keep_job=lambda: None):
+    # keep_job asks SQS for more time. grouping calls it because it can be slow.
+    if job.get("kind") == "group":
+        group_run(db, job["run_id"], keep_job)
+    else:
+        handle_test(db, job)
+
+
+def handle_test(db, job):
     run_id, test = job["run_id"], job["test_id"]
     done = db.execute("select 1 from test_results where run_id = %s and test_id = %s", (run_id, test)).fetchone()
     if not done:
@@ -45,5 +60,8 @@ def handle_job(db, job):
 
 
 def give_up(db, job, reason):
+    if job.get("kind") == "group":
+        db.execute("update runs set status = 'error', finished_at = now() where id = %s", (job["run_id"],))
+        return
     save_result(db, job["run_id"], job["test_id"], "error", 0, reason, "")
     finish_run(db, job["run_id"])
