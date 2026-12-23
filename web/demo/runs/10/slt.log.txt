@@ -1,0 +1,5 @@
+slt..ERROR
+AG
+TRAP after 271 clock cycles
+ERROR!
+/tmp/chiptriage-sims/b090c08e44ba0bc429807fae9808d401f6a6164e_1_tb.v:271: $stop called at 3810000 (1ps)

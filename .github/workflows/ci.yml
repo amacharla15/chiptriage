@@ -1,0 +1,67 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash sim/setup.sh
+      - run: python3 scripts/make_history.py
+      - name: The simulator gives the expected failures
+        run: |
+          cd sim
+          python3 try_bugs.py | tee /tmp/bugs.txt
+          grep -q "45 tests pass" /tmp/bugs.txt
+          grep -q "7 bugs, 61 failed tests, 12 groups" /tmp/bugs.txt
+      - name: Only the planted bugs break tests
+        run: python3 scripts/check_history.py
+
+  app:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      COMPOSE_FILE: docker-compose.yml:docker-compose.test.yml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: bash sim/setup.sh
+      - run: python3 scripts/make_history.py
+      - run: docker compose up -d --build
+      - name: Install test tools
+        run: |
+          python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q -r worker/requirements.txt
+          npm ci --prefix api
+          npm ci --prefix web
+          cd web && npx playwright install --with-deps chromium
+      - name: Wait for the app
+        run: timeout 60 sh -c 'until curl -sf localhost:8080/api/health; do sleep 1; done'
+      - name: Full flow
+        run: npm test --prefix web
+      - name: API tests
+        run: npm run build --prefix api && npm test --prefix api
+      - name: Worker tests
+        run: /tmp/venv/bin/pytest -q worker/tests
+      - name: The app finds the right commits
+        run: |
+          python3 scripts/run_history.py --every 3
+          python3 scripts/score_groups.py | tee /tmp/score.txt
+          grep -q " 0 missed, 0 wrong" /tmp/score.txt
+      - if: failure()
+        run: docker compose logs --tail 200
+
+  demo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --prefix web
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - run: npm run test:demo --prefix web

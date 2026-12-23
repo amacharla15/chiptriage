@@ -1,0 +1,5 @@
+sh..ERROR
+AD
+TRAP after 218 clock cycles
+ERROR!
+/tmp/chiptriage-sims/96372d9f3414e756466c66a8dbde57081a37a07e_1_tb.v:271: $stop called at 3280000 (1ps)

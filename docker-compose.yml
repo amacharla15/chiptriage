@@ -1,0 +1,98 @@
+# moto and postgres both keep their data only until "docker compose down"
+x-local-aws: &local-aws
+  AWS_ENDPOINT_URL: http://moto:5000
+  AWS_REGION: us-east-1
+  AWS_DEFAULT_REGION: us-east-1
+  AWS_ACCESS_KEY_ID: local
+  AWS_SECRET_ACCESS_KEY: local
+  DATABASE_URL: postgres://chip:chip@postgres:5432/chiptriage
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+
+x-worker-image: &worker-image
+  image: chiptriage-worker
+  build: { context: ., dockerfile: worker/Dockerfile }
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: chip
+      POSTGRES_PASSWORD: chip
+      POSTGRES_DB: chiptriage
+    volumes:
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    ports: ["127.0.0.1:5432:5432"]
+    healthcheck:
+      # -h makes this fail while the first-start script is still running
+      test: pg_isready -h 127.0.0.1 -U chip -d chiptriage
+      interval: 2s
+      retries: 30
+
+  moto:
+    image: motoserver/moto:5.0.28
+    ports: ["127.0.0.1:5001:5000"]
+    healthcheck:
+      test: python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/moto-api/')"
+      interval: 2s
+      retries: 30
+
+  local-aws:
+    <<: *worker-image
+    command: python3 worker/make_local_aws.py
+    environment: *local-aws
+    depends_on:
+      moto: { condition: service_healthy }
+
+  api:
+    build: { context: ., dockerfile: api/Dockerfile }
+    environment:
+      <<: *local-aws
+      HISTORY_DIR: /history
+      TESTS_DIR: /tests
+    volumes:
+      - ./data/history:/history:ro
+      - ./sim/build:/tests:ro
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      local-aws: { condition: service_completed_successfully }
+
+  worker:
+    <<: *worker-image
+    environment:
+      <<: *local-aws
+      HISTORY_DIR: /history
+      # these three come from .env
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+    volumes:
+      - ./data/history:/history:ro
+    restart: unless-stopped
+    deploy: { replicas: 4 }
+    depends_on:
+      postgres: { condition: service_healthy }
+      local-aws: { condition: service_completed_successfully }
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.76.0
+    ports: ["127.0.0.1:16686:16686"]
+
+  grafana:
+    image: grafana/grafana:12.3.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/provisioning/dashboards/chiptriage.json
+    volumes: ["./grafana:/etc/grafana/provisioning:ro"]
+    ports: ["127.0.0.1:3001:3000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  web:
+    build: ./web
+    ports: ["127.0.0.1:8080:80"]
+    depends_on: [api]

@@ -1,0 +1,14 @@
+apiVersion: 1
+datasources:
+  - name: Postgres
+    uid: postgres
+    type: grafana-postgresql-datasource
+    url: postgres:5432
+    user: chip
+    secureJsonData: { password: chip }
+    jsonData: { database: chiptriage, sslmode: disable }
+  - name: Jaeger
+    uid: jaeger
+    type: jaeger
+    access: proxy
+    url: http://jaeger:16686

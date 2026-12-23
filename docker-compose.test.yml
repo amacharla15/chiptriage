@@ -1,0 +1,12 @@
+# Adds a fake LLM, so the full flow can be tested without a key.
+services:
+  fake-llm:
+    image: python:3.12-slim
+    command: python3 -u /fake_llm.py
+    volumes: ["./worker/tests/fake_llm.py:/fake_llm.py:ro"]
+
+  worker:
+    environment:
+      LLM_API_KEY: fake
+      LLM_BASE_URL: http://fake-llm:9000
+      LLM_MODEL: fake

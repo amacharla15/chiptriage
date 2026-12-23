@@ -1,0 +1,9 @@
+data/
+answers/
+node_modules/
+dist/
+__pycache__/
+.pytest_cache/
+.env
+test-results/
+dist-demo/
