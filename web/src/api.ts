@@ -1,3 +1,5 @@
+import { demo, savedFile } from "./demo";
+
 export type Commit = { sha: string; position: number; message: string; author: string };
 
 export type Run = {
@@ -63,7 +65,7 @@ export type Owner = { id: number; name: string };
 export type Compare = { diff_line: number; pass_commit: string; start: number; good: string[]; bad: string[] };
 
 async function call<T>(path: string, method = "GET", body?: unknown): Promise<T> {
-  const reply = await fetch("/api" + path, {
+  const reply = await fetch(demo ? savedFile(path) : "/api" + path, {
     method,
     headers: body ? { "content-type": "application/json" } : {},
     body: body ? JSON.stringify(body) : undefined,

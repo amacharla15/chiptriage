@@ -1,0 +1,2 @@
+beq..TIMEOUT
+/tmp/chiptriage-sims/37549993ebbacf80b68e9e132c944bcdf5f35239_1_tb.v:33: $finish called at 600000000 (1ps)

@@ -117,6 +117,21 @@ time. Any score has to be read against that.
   `docker compose down -v` clears both.
 - There is no login. Do not put it on the internet as it is.
 
+## Demo site
+
+`web/demo` holds the saved answers of 21 real runs. The demo is the same website reading those files, so it needs no
+server and nobody can change anything. The live grid is replayed from the recorded events at a quarter of the real
+speed. The agent is left out, because it has not been run with a real model.
+
+```bash
+cd web && npm ci && npm run build:demo && npx vite preview --mode demo
+```
+
+To publish it, choose "GitHub Actions" under Settings, Pages, Source. Every push to `main` then updates the site.
+
+To save new runs, start from an empty app, run `python3 scripts/run_history.py --every 2`, then
+`python3 scripts/save_demo.py`.
+
 ## Tests
 
 The tests need the containers. The full flow test also needs the fake LLM and an empty app:
@@ -135,6 +150,10 @@ cd api && npm ci && npm test
 
 ```bash
 pip install -r worker/requirements.txt && pytest worker/tests
+```
+
+```bash
+cd web && npm run test:demo
 ```
 
 GitHub Actions runs all of these, checks the simulator, simulates every commit of the history, and checks that the app

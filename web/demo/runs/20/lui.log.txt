@@ -1,0 +1,5 @@
+lui..ERROR
+AD
+TRAP after 210 clock cycles
+ERROR!
+/tmp/chiptriage-sims/9153310d7421dd9c5ba53fde747fceae589aa648_1_tb.v:271: $stop called at 3200000 (1ps)

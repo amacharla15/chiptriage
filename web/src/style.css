@@ -67,3 +67,4 @@ pre { margin: 0; padding: 10px 0; overflow-x: auto; background: var(--panel); bo
 .line.hunk { color: var(--muted); }
 .report .toolbar { margin: 12px 0; }
 .report button[aria-pressed="true"] { border-color: var(--text); background: var(--wait-back); }
+.notice { margin: 0; padding: 8px 24px; background: var(--wait-back); border-bottom: 1px solid var(--line); }

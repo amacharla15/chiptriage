@@ -1,0 +1,5 @@
+sra..ERROR
+AD
+TRAP after 220 clock cycles
+ERROR!
+/tmp/chiptriage-sims/c207290e6e7e42f2cb26a91bba0651156f3815fa_1_tb.v:271: $stop called at 3300000 (1ps)

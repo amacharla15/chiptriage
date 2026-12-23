@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getCommits, getRuns, startRun } from "../api";
+import { demo } from "../demo";
 import { useLoad } from "../useLoad";
 
 export function RunsPage() {
@@ -30,7 +31,7 @@ export function RunsPage() {
   return (
     <>
       <h1>Runs</h1>
-      <div className="toolbar">
+      {!demo && <div className="toolbar">
         <label htmlFor="commit">Commit</label>
         <select id="commit" value={commit} onChange={(e) => setChosen(e.target.value)}>
           {commits.data?.map((c) => (
@@ -40,7 +41,7 @@ export function RunsPage() {
           ))}
         </select>
         <button onClick={start} disabled={!commit}>Run 45 tests</button>
-      </div>
+      </div>}
       {(error || runs.error || commits.error) && <p className="error">{error || runs.error || commits.error}</p>}
       {runs.data?.length === 0 && <p>No runs yet. Pick a commit and start one.</p>}
       {!!runs.data?.length && (

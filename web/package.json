@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "playwright test"
+    "build:demo": "tsc --noEmit && vite build --mode demo",
+    "test": "playwright test",
+    "test:demo": "npm run build:demo && playwright test --config playwright.demo.config.ts"
   },
   "dependencies": {
     "react": "^19.3.1",

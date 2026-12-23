@@ -1,5 +1,9 @@
 node_modules
 dist
 e2e
+e2e-demo
 test-results
 playwright.config.ts
+demo
+dist-demo
+playwright.demo.config.ts

@@ -1,3 +1,5 @@
+import { demo, logUrl } from "../demo";
+
 type Props = { runId: number; tests: string[]; statuses: Record<string, string> };
 
 export function TestGrid({ runId, tests, statuses }: Props) {
@@ -5,11 +7,12 @@ export function TestGrid({ runId, tests, statuses }: Props) {
     <ul className="grid">
       {tests.map((test) => {
         const status = statuses[test] ?? "waiting";
-        const finished = status !== "waiting" && status !== "running";
+        // the demo only has the logs of failed tests
+        const hasLog = !["waiting", "running", demo && "pass"].includes(status);
         const text = <><span>{test}</span><small>{status}</small></>;
         return (
           <li key={test} className={"tile " + status} data-test={test}>
-            {finished ? <a href={`/api/runs/${runId}/tests/${test}/log`} title="Open the log">{text}</a> : <div>{text}</div>}
+            {hasLog ? <a href={logUrl(runId, test)} title="Open the log">{text}</a> : <div>{text}</div>}
           </li>
         );
       })}

@@ -4,6 +4,7 @@ import { getGroup, getOwners, updateGroup } from "../api";
 import { AgentReport } from "../components/AgentReport";
 import { Diff } from "../components/Diff";
 import { TraceCompare } from "../components/TraceCompare";
+import { demo } from "../demo";
 import { useLoad } from "../useLoad";
 
 export function GroupPage() {
@@ -37,11 +38,11 @@ export function GroupPage() {
       <div className="toolbar">
         <span className={"status " + group.status}>{group.status}</span>
         {group.fixed_commit && <span className="muted">passes at commit {group.fixed_commit.slice(0, 7)}</span>}
-        {group.status === "fixed"
+        {!demo && (group.status === "fixed"
           ? <button onClick={() => save({ status: "open" })}>Mark as open</button>
-          : <button onClick={() => save({ status: "fixed" })}>Mark as fixed</button>}
+          : <button onClick={() => save({ status: "fixed" })}>Mark as fixed</button>)}
         <label htmlFor="owner">Owner</label>
-        <select id="owner" value={group.owner_id ?? ""} onChange={(e) => save({ owner_id: Number(e.target.value) || null })}>
+        <select id="owner" disabled={demo} value={group.owner_id ?? ""} onChange={(e) => save({ owner_id: Number(e.target.value) || null })}>
           <option value="">nobody</option>
           {owners.data?.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
         </select>
@@ -73,7 +74,7 @@ export function GroupPage() {
       )}
       <Diff text={group.diff} />
 
-      <AgentReport groupId={group.id} report={group.report} reload={reload} />
+      {!demo && <AgentReport groupId={group.id} report={group.report} reload={reload} />}
     </>
   );
 }

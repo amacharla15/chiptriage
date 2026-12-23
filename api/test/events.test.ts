@@ -47,8 +47,8 @@ test("the stream sends old events, then new ones, then done", async () => {
   const { headers, body } = await reply;
   expect(headers["content-type"]).toBe("text/event-stream");
   expect(body.trim().split("\n\n")).toEqual([
-    'data: {"test_id":"add","status":"running"}',
-    'data: {"test_id":"add","status":"pass"}',
+    'data: {"test_id":"add","status":"running","time":"2026-01-01T00:00:01"}',
+    'data: {"test_id":"add","status":"pass","time":"2026-01-01T00:00:02"}',
     "event: done\ndata: {}",
   ]);
 });

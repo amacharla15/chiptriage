@@ -17,6 +17,7 @@ export async function readEvents(runId: number) {
   );
   return (reply.Items ?? []).map((item) => ({
     id: item.event_id.S!,
+    time: item.event_id.S!.split("#")[0],
     test_id: item.test_id.S!,
     status: item.status.S!,
   }));
@@ -36,7 +37,7 @@ export async function streamEvents(runId: number, out: ServerResponse) {
     for (const event of await readEvents(runId)) {
       if (sent.has(event.id)) continue;
       sent.add(event.id);
-      out.write("data: " + JSON.stringify({ test_id: event.test_id, status: event.status }) + "\n\n");
+      out.write("data: " + JSON.stringify({ test_id: event.test_id, status: event.status, time: event.time }) + "\n\n");
     }
     if (!running) {
       out.write("event: done\ndata: {}\n\n");
