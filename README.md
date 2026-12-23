@@ -19,15 +19,7 @@ python3 scripts/make_history.py
 docker compose up -d --build
 ```
 
-The API is on http://localhost:3000. Pick a commit from `GET /commits` and start a run:
-
-```bash
-curl -X POST localhost:3000/runs -H 'content-type: application/json' -d '{"commit":"428fc5e"}'
-```
-
-```bash
-curl localhost:3000/runs
-```
+Open http://localhost:8080, pick a commit and start a run. The API is on http://localhost:3000.
 
 `docker compose down -v` deletes all runs. The local AWS stand-in (moto) keeps logs in memory,
 so do not restart it alone: Postgres would remember runs whose logs are gone.

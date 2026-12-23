@@ -68,3 +68,8 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       local-aws: { condition: service_completed_successfully }
+
+  web:
+    build: ./web
+    ports: ["127.0.0.1:8080:80"]
+    depends_on: [api]

@@ -2,6 +2,7 @@ import Fastify from "fastify";
 import { readFile } from "./cloud.js";
 import { findCommit } from "./commits.js";
 import { db } from "./db.js";
+import { streamEvents } from "./events.js";
 import { getFileKey, getRun, listRuns, startRun } from "./runs.js";
 
 const startRunSchema = {
@@ -21,7 +22,7 @@ type RunParams = { Params: { id: number } };
 type FileParams = { Params: { id: number; test: string; kind: "log" | "trace" } };
 
 export function buildApp(logger = true) {
-  const app = Fastify({ logger });
+  const app = Fastify({ logger, forceCloseConnections: true });
 
   app.get("/health", async () => {
     await db.query("select 1");
@@ -45,6 +46,18 @@ export function buildApp(logger = true) {
   app.get<RunParams>("/runs/:id", { schema: runSchema }, async (request, reply) => {
     const run = await getRun(request.params.id);
     return run ?? reply.code(404).send({ error: "no such run" });
+  });
+
+  app.get<RunParams>("/runs/:id/events", { schema: runSchema }, async (request, reply) => {
+    if (!(await getRun(request.params.id))) return reply.code(404).send({ error: "no such run" });
+    reply.hijack();
+    reply.raw.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+    try {
+      await streamEvents(request.params.id, reply.raw);
+    } catch (error) {
+      request.log.error(error); // the browser reconnects by itself
+    }
+    reply.raw.end();
   });
 
   app.get<FileParams>("/runs/:id/tests/:test/:kind", { schema: fileSchema }, async (request, reply) => {

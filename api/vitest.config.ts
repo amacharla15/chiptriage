@@ -3,6 +3,7 @@ import { defineConfig } from "vitest/config";
 // the tests use the postgres and moto containers, with their own database and queue
 export default defineConfig({
   test: {
+    fileParallelism: false,
     globalSetup: "./test/setup.ts",
     env: {
       DATABASE_URL: "postgres://chip:chip@localhost:5432/api_test",

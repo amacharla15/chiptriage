@@ -1,0 +1,49 @@
+:root {
+  color-scheme: light dark;
+  --back: light-dark(#f4f5f2, #161a18);
+  --panel: light-dark(#ffffff, #1f2522);
+  --line: light-dark(#d3d8d2, #38413c);
+  --text: light-dark(#1b211d, #e4e9e5);
+  --muted: light-dark(#5b665f, #9aa69f);
+  --link: light-dark(#0b5a7a, #7cc4e0);
+  --good: light-dark(#1f6b3f, #7fcf9c);
+  --good-back: light-dark(#e2f0e6, #1f3a2a);
+  --bad: light-dark(#a32a1c, #ff9c8c);
+  --bad-back: light-dark(#fbe4e0, #4a231d);
+  --wait-back: light-dark(#fdf0cf, #44381a);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--back); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
+code, pre, .tile, .number { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+a { color: var(--link); }
+header { display: flex; gap: 12px; align-items: baseline; padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
+main { max-width: 1240px; margin: 0 auto; padding: 24px; }
+h1 { margin: 0 0 12px; font-size: 24px; }
+h2 { margin: 32px 0 10px; font-size: 17px; }
+.brand { font-weight: 700; color: var(--text); text-decoration: none; }
+.muted { color: var(--muted); }
+.bad, .error { color: var(--bad); }
+.number { text-align: right; }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 20px; }
+select, button { font: inherit; padding: 6px 10px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; max-width: 100%; }
+button { cursor: pointer; font-weight: 600; }
+button:hover:enabled { border-color: var(--text); }
+button:disabled { cursor: default; color: var(--muted); }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+
+table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); }
+th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--line); }
+th { font-size: 13px; color: var(--muted); }
+th.number { font-family: inherit; }
+th.number, td.number { text-align: right; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; padding: 0; margin: 16px 0; list-style: none; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
+.tile > * { display: flex; flex-direction: column; padding: 6px 9px; color: inherit; text-decoration: none; }
+.tile small { color: var(--muted); }
+.tile.running { background: var(--wait-back); }
+.tile.pass { background: var(--good-back); color: var(--good); }
+.tile.fail, .tile.hang, .tile.error { background: var(--bad-back); color: var(--bad); border-color: currentColor; }
+.tile.pass small, .tile.fail small, .tile.hang small, .tile.error small { color: inherit; }
