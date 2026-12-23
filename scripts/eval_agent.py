@@ -4,7 +4,7 @@ import argparse
 import json
 import os
 import sys
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT + "/worker")
@@ -40,6 +40,17 @@ def ask(case):
     return said == right, len(report["evidence"]), report["rejected_lines"], "line " + str(report["line"])
 
 
+def ask_diff_only(case):
+    # the same question without the signature, traces and log, to see if they help at all
+    right = (case["planted"]["file"], case["planted"]["line"])
+    try:
+        report = json.loads(agent.ask_llm("## Diff\n" + agent.number_diff(case["diff"])[0]))
+        said = (report.get("file"), report.get("line"))
+    except (agent.BadReport, ValueError, AttributeError) as problem:
+        return False, 0, 0, str(problem)
+    return said == right, 0, 0, "line " + str(said[1])
+
+
 def load_env():
     if os.path.exists(ROOT + "/.env"):
         for row in open(ROOT + "/.env"):
@@ -52,6 +63,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--yes", action="store_true", help="really call the LLM")
     parser.add_argument("--repeat", type=int, default=1, help="times to ask about each bug")
+    parser.add_argument("--diff-only", action="store_true", help="hide the signature, traces and log")
     options = parser.parse_args()
     load_env()
 
@@ -73,16 +85,18 @@ def main():
         return
 
     right = kept = rejected = 0
-    for case in cases:
-        for _ in range(options.repeat):
-            ok, good_lines, bad_lines, said = ask(case)
+    questions = [case for case in cases for _ in range(options.repeat)]
+    with ThreadPoolExecutor(4) as pool:
+        replies = pool.map(ask_diff_only if options.diff_only else ask, questions)
+        for case, (ok, good_lines, bad_lines, said) in zip(questions, replies):
             right += ok
             kept += good_lines
             rejected += bad_lines
             print("RIGHT" if ok else "WRONG", case["planted"]["bug"], "-", said, "- answer is line", case["planted"]["line"])
-    total = len(cases) * options.repeat
-    print(f"{os.environ.get('LLM_MODEL')}: right line {right} of {total} ({right / total:.0%}),",
-          rejected, "of", kept + rejected, "evidence lines were made up")
+    total = len(questions)
+    print(f"{os.environ.get('LLM_MODEL')}: right line {right} of {total} ({right / total:.0%})")
+    if not options.diff_only:
+        print(rejected, "of", kept + rejected, "evidence lines were made up")
 
 
 if __name__ == "__main__":

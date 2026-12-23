@@ -104,9 +104,22 @@ python3 scripts/run_history.py --every 1
 python3 scripts/score_groups.py
 ```
 
-**The agent has not been measured yet.** `scripts/eval_agent.py` asks it about all 8 bad commits and scores the line it
-names. These commits change only 3 or 4 lines each, so picking a changed line at random is already right 30% of the
-time. Any score has to be read against that.
+### The agent
+
+`scripts/eval_agent.py` asks the agent about the 8 bad commits and scores the line it names. Results for
+`gpt-6.1-terra`:
+
+| What the agent saw | Right line |
+|---|---|
+| Everything: signature, traces, log and diff (4 times per commit) | 32 of 32 |
+| Only the diff (once per commit) | 8 of 8 |
+| Picking a changed line at random | 30% |
+
+None of its 124 evidence lines were made up.
+
+The second row matters: the agent finds these bugs from the diff alone. The commits change only 3 or 4 lines and the
+bugs are easy to spot, so this eval does not show that the traces help. PicoRV32 is also public code that the model may
+have seen in training. Harder commits are needed to tell.
 
 ## Limits
 
@@ -123,7 +136,8 @@ time. Any score has to be read against that.
 
 `web/demo` holds the saved answers of 21 real runs. The demo is the same website reading those files, so it needs no
 server and nobody can change anything. The live grid is replayed from the recorded events at a quarter of the real
-speed. The agent is left out, because it has not been run with a real model.
+speed. The agent is left out, because there is no server to
+run it.
 
 ```bash
 cd web && npm ci && npm run build:demo && npx vite preview --mode demo
