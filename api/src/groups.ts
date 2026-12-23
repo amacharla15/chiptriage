@@ -1,4 +1,4 @@
-import { readFile } from "./cloud.js";
+import { readFile, sendJobs } from "./cloud.js";
 import { db } from "./db.js";
 
 const LINES_AROUND = 12;
@@ -33,7 +33,40 @@ export async function getGroup(id: number) {
      where t.group_id = $1 order by t.run_id desc, t.test_id`,
     [id],
   );
-  return { ...rows[0], failures: failures.rows };
+  return { ...rows[0], failures: failures.rows, report: await latestReport(id, rows[0].first_bad_commit) };
+}
+
+async function latestReport(groupId: number, commit: string) {
+  const { rows } = await db.query(
+    "select * from agent_reports where group_id = $1 and commit_sha = $2 order by id desc limit 1",
+    [groupId, commit],
+  );
+  return rows[0] ?? null;
+}
+
+// asks the agent for a report. returns false if it is already working on one.
+export async function askAgent(groupId: number, commit: string) {
+  const { rows } = await db.query(
+    `insert into agent_reports (group_id, commit_sha) select $1, $2
+     where not exists (select 1 from agent_reports where group_id = $1 and status = 'pending') returning id`,
+    [groupId, commit],
+  );
+  if (rows.length === 0) return false;
+  try {
+    await sendJobs([{ kind: "report", report_id: rows[0].id }]);
+  } catch (error) {
+    await db.query("update agent_reports set status = 'failed', error = 'The queue is down.' where id = $1", [rows[0].id]);
+    throw error;
+  }
+  return true;
+}
+
+export async function judgeReport(reportId: number, verdict: "accepted" | "rejected") {
+  const { rows } = await db.query(
+    "update agent_reports set verdict = $2 where id = $1 and status = 'ready' returning *",
+    [reportId, verdict],
+  );
+  return rows[0] ?? null;
 }
 
 export async function updateGroup(id: number, change: { status?: "open" | "fixed"; owner_id?: number | null }) {

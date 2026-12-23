@@ -61,6 +61,10 @@ services:
     environment:
       <<: *local-aws
       HISTORY_DIR: /history
+      # these three come from .env
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
     volumes:
       - ./data/history:/history:ro
     restart: unless-stopped

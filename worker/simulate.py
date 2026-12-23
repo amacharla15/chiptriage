@@ -15,10 +15,17 @@ os.chdir(SIM)   # simlib uses paths relative to sim/
 os.makedirs(SCRATCH, exist_ok=True)
 
 
+def git(*args):
+    return subprocess.run(["git", "-c", "safe.directory=*", "-C", HISTORY] + list(args),
+                          check=True, capture_output=True, text=True).stdout
+
+
 def read_core(sha):
-    p = subprocess.run(["git", "-c", "safe.directory=*", "-C", HISTORY, "show", sha + ":picorv32.v"],
-                       check=True, capture_output=True, text=True)
-    return p.stdout
+    return git("show", sha + ":picorv32.v")
+
+
+def read_diff(sha):
+    return git("show", "--format=", sha)
 
 
 def get_sim(sha):

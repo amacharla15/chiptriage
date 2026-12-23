@@ -35,6 +35,17 @@ export type Failure = {
   commit_sha: string;
   first_bad_commit: string;
 };
+export type Report = {
+  id: number;
+  status: "pending" | "ready" | "failed";
+  cause: string;
+  file: string;
+  line: number;
+  evidence: string[];
+  rejected_lines: number;
+  error: string | null;
+  verdict: "accepted" | "rejected" | null;
+};
 export type Group = {
   id: number;
   signatures: string[];
@@ -45,6 +56,7 @@ export type Group = {
   bad_message: string;
   bad_author: string;
   failures: Failure[];
+  report: Report | null;
 };
 export type GroupDetail = Group & { diff: string };
 export type Owner = { id: number; name: string };
@@ -72,3 +84,5 @@ export const updateGroup = (id: number, change: { status?: string; owner_id?: nu
   call<Group>("/groups/" + id, "PATCH", change);
 export const compareTraces = (id: number, run: number, test: string) =>
   call<Compare>(`/groups/${id}/compare?run=${run}&test=${test}`);
+export const askAgent = (id: number) => call<Group>(`/groups/${id}/reports`, "POST");
+export const judgeReport = (id: number, verdict: string) => call<Report>("/reports/" + id, "PATCH", { verdict });

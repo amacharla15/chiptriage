@@ -25,11 +25,11 @@ def work_once(db, queue_url, wait=5):
         job = json.loads(message["Body"])
         receipt = message["ReceiptHandle"]
 
-        def set_timeout(seconds):
+        def set_timeout(seconds=30):
             sqs.change_message_visibility(QueueUrl=queue_url, ReceiptHandle=receipt, VisibilityTimeout=seconds)
 
         try:
-            handle_job(db, job, keep_job=lambda: set_timeout(30))
+            handle_job(db, job, keep_job=set_timeout)
         except psycopg.OperationalError:
             raise   # lost the database, so let the container restart. SQS gives the job to someone else.
         except Exception:

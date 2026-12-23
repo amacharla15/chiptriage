@@ -1,4 +1,5 @@
 import { CreateBucketCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { CreateQueueCommand, SQSClient } from "@aws-sdk/client-sqs";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { buildApp } from "../src/app.js";
 import { loadCommits } from "../src/commits.js";
@@ -6,6 +7,7 @@ import { db } from "../src/db.js";
 
 const app = buildApp(false);
 const s3 = new S3Client({ forcePathStyle: true });
+const sqs = new SQSClient({});
 let runId: number;
 let url: string;
 
@@ -73,4 +75,21 @@ test("owner and status can be changed", async () => {
   expect((await patch({ status: "reopened" })).statusCode).toBe(400);
   expect((await patch({ owner_id: 999 })).statusCode).toBe(400);
   expect((await patch({ status: "open" }, "/groups/99999")).statusCode).toBe(404);
+});
+
+test("a report can be asked for once at a time, then judged", async () => {
+  await sqs.send(new CreateQueueCommand({ QueueName: "api-test-jobs" }));
+  const ask = () => app.inject({ method: "POST", url: url + "/reports" });
+  const reply = await ask();
+  expect(reply.statusCode).toBe(202);
+  const report = reply.json().report;
+  expect(report.status).toBe("pending");
+  expect((await ask()).statusCode).toBe(409);
+
+  const judge = (verdict: string) => patch({ verdict }, "/reports/" + report.id);
+  expect((await judge("accepted")).statusCode).toBe(404);
+  await db.query("update agent_reports set status = 'ready' where id = $1", [report.id]);
+  expect((await judge("maybe")).statusCode).toBe(400);
+  expect((await judge("accepted")).json().verdict).toBe("accepted");
+  expect((await app.inject(url)).json().report.verdict).toBe("accepted");
 });

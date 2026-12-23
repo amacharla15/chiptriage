@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getGroup, getOwners, updateGroup } from "../api";
+import { AgentReport } from "../components/AgentReport";
 import { Diff } from "../components/Diff";
 import { TraceCompare } from "../components/TraceCompare";
 import { useLoad } from "../useLoad";
@@ -71,6 +72,8 @@ export function GroupPage() {
         </p>
       )}
       <Diff text={group.diff} />
+
+      <AgentReport groupId={group.id} report={group.report} reload={reload} />
     </>
   );
 }

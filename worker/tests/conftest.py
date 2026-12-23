@@ -2,6 +2,7 @@
 import os
 import subprocess
 import sys
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SERVER = "postgres://chip:chip@localhost:5432/"
@@ -9,8 +10,8 @@ SERVER = "postgres://chip:chip@localhost:5432/"
 os.environ.update({
     "AWS_ENDPOINT_URL": "http://localhost:5001", "AWS_DEFAULT_REGION": "us-east-1",
     "AWS_ACCESS_KEY_ID": "local", "AWS_SECRET_ACCESS_KEY": "local",
-    "JOBS_QUEUE": "worker-test-jobs", "EVENTS_TABLE": "worker-test-events", "LOGS_BUCKET": "worker-test-logs"})
-sys.path.insert(0, ROOT + "/worker")
+    "JOBS_QUEUE": "worker-test-jobs", "EVENTS_TABLE": "worker-test-" + str(time.time()), "LOGS_BUCKET": "worker-test-logs"})
+sys.path[:0] = [ROOT + "/worker", ROOT + "/worker/tests"]
 
 import psycopg
 import pytest

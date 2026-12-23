@@ -6,7 +6,7 @@ import { config } from "./config.js";
 const sqs = new SQSClient({});
 const s3 = new S3Client({ forcePathStyle: true });
 
-export type Job = { run_id: number; commit: string; test_id: string };
+export type Job = { run_id: number; commit: string; test_id: string } | { kind: "report"; report_id: number };
 
 export async function sendJobs(jobs: Job[]) {
   const { QueueUrl } = await sqs.send(new GetQueueUrlCommand({ QueueName: config.queue }));

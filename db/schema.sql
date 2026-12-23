@@ -52,10 +52,14 @@ create table test_results (
 create table agent_reports (
   id serial primary key,
   group_id int not null references failure_groups(id),
-  cause text not null,
-  file text not null,
-  line int not null,
-  evidence jsonb not null,
+  commit_sha text not null references commits(sha),   -- the first bad commit it looked at
+  status text not null default 'pending' check (status in ('pending', 'ready', 'failed')),
+  cause text,
+  file text,
+  line int,
+  evidence jsonb,
+  rejected_lines int,     -- evidence lines thrown out because they are not in the log or traces
+  error text,
   verdict text check (verdict in ('accepted', 'rejected')),
   created_at timestamptz not null default now()
 );

@@ -3,7 +3,7 @@ import { readFile } from "./cloud.js";
 import { findCommit, getDiff } from "./commits.js";
 import { db } from "./db.js";
 import { streamEvents } from "./events.js";
-import { compareTraces, getGroup, listOwners, updateGroup } from "./groups.js";
+import { askAgent, compareTraces, getGroup, judgeReport, listOwners, updateGroup } from "./groups.js";
 import { getFileKey, getRun, listRuns, startRun } from "./runs.js";
 
 const startRunSchema = {
@@ -21,6 +21,9 @@ const updateSchema = {
     properties: { status: { enum: ["open", "fixed"] }, owner_id: { type: ["integer", "null"], minimum: 1 } },
   },
 };
+const verdictSchema = {
+  body: { type: "object", required: ["verdict"], properties: { verdict: { enum: ["accepted", "rejected"] } } },
+};
 const compareSchema = {
   querystring: { type: "object", required: ["run", "test"], properties: { run: id, test: { type: "string" } } },
 };
@@ -30,6 +33,7 @@ const fileSchema = {
 };
 
 type UpdateBody = { Body: { status?: "open" | "fixed"; owner_id?: number | null } };
+type VerdictBody = { Body: { verdict: "accepted" | "rejected" } };
 type CompareQuery = { Querystring: { run: number; test: string } };
 type IdParams = { Params: { id: number } };
 type FileParams = { Params: { id: number; test: string; kind: "log" | "trace" } };
@@ -102,6 +106,19 @@ export function buildApp(logger = true) {
     const { run, test } = request.query;
     const lines = await compareTraces(request.params.id, run, test);
     return lines ?? reply.code(404).send({ error: "this group does not have that test" });
+  });
+
+  app.post<IdParams>("/groups/:id/reports", { schema: idSchema }, async (request, reply) => {
+    const group = await getGroup(request.params.id);
+    if (!group) return reply.code(404).send({ error: "no such group" });
+    const started = await askAgent(group.id, group.first_bad_commit);
+    if (!started) return reply.code(409).send({ error: "the agent is already working on this group" });
+    return reply.code(202).send(await getGroup(group.id));
+  });
+
+  app.patch<IdParams & VerdictBody>("/reports/:id", { schema: { ...idSchema, ...verdictSchema } }, async (request, reply) => {
+    const report = await judgeReport(request.params.id, request.body.verdict);
+    return report ?? reply.code(404).send({ error: "no such finished report" });
   });
 
   return app;

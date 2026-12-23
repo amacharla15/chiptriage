@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 
 from cloud import BUCKET, QUEUE, TABLE, dynamo, s3, sqs
 from grouping import group_run
+from reports import write_report
 from simulate import simulate
 
 
@@ -40,10 +41,12 @@ def finish_run(db, run_id):
         db.execute("update runs set status = 'grouping' where id = %s and status = 'running'", (run_id,))
 
 
-def handle_job(db, job, keep_job=lambda: None):
-    # keep_job asks SQS for more time. grouping calls it because it can be slow.
+def handle_job(db, job, keep_job=lambda seconds=30: None):
+    # keep_job asks SQS for more time, for jobs that can be slow
     if job.get("kind") == "group":
         group_run(db, job["run_id"], keep_job)
+    elif job.get("kind") == "report":
+        write_report(db, job["report_id"], keep_job)
     else:
         handle_test(db, job)
 
@@ -62,6 +65,10 @@ def handle_test(db, job):
 def give_up(db, job, reason):
     if job.get("kind") == "group":
         db.execute("update runs set status = 'error', finished_at = now() where id = %s", (job["run_id"],))
+        return
+    if job.get("kind") == "report":
+        db.execute("update agent_reports set status = 'failed', error = 'The worker crashed.' where id = %s",
+                   (job["report_id"],))
         return
     save_result(db, job["run_id"], job["test_id"], "error", 0, reason, "")
     finish_run(db, job["run_id"])
