@@ -2,6 +2,8 @@
 
 Helps chip engineers find why simulation tests failed after a design change.
 
+**[Try the read-only demo](https://amacharla15.github.io/chiptriage/)**
+
 Pick a commit of the [PicoRV32](https://github.com/YosysHQ/picorv32) processor. ChipTriage runs 45 instruction
 tests on it, groups the failures that have the same cause, finds the commit that broke each group, and can ask an
 LLM which line is to blame.
@@ -127,7 +129,8 @@ speed. The agent is left out, because it has not been run with a real model.
 cd web && npm ci && npm run build:demo && npx vite preview --mode demo
 ```
 
-To publish it, choose "GitHub Actions" under Settings, Pages, Source. Every push to `main` then updates the site.
+Every push to `main` updates https://amacharla15.github.io/chiptriage/. In a fork, first choose "GitHub Actions" under
+Settings, Pages, Source.
 
 To save new runs, start from an empty app, run `python3 scripts/run_history.py --every 2`, then
 `python3 scripts/save_demo.py`.
