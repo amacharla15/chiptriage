@@ -6,6 +6,7 @@ permissions:
 jobs:
   simulator:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - run: bash sim/setup.sh
@@ -21,6 +22,7 @@ jobs:
 
   app:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     env:
       COMPOSE_FILE: docker-compose.yml:docker-compose.test.yml
     steps:
@@ -54,6 +56,7 @@ jobs:
 
   demo:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
